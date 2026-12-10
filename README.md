@@ -33,7 +33,7 @@ These emulator captures show a deliberately unreachable **sample** node. Live va
 - A reachable Proxmox VE HTTPS endpoint, usually port 8006, and an account/token with the privileges below.
 - To build: Android SDK platform **37.1**, JDK 17 or newer and the included Gradle wrapper.
 
-When a GitHub Release with an APK exists, download it from [Releases](https://github.com/rudraprajapati0210/ProxDash/releases). Until then, build and install the signed debug APK locally:
+Download the signed debug APK from the [v0.1.0 release](https://github.com/rudraprajapati0210/ProxDash/releases/tag/v0.1.0), or build and install it locally:
 
 ```powershell
 ./gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
