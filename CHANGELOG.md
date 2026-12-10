@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.1.0 — 2026-12-10
+
+- Initial Android dashboard for one Proxmox VE server with live host/guest data, history, confirmed power actions, and an optional library of user-added service apps.
+- Added connection wizard, token and ticket authentication, endpoint switching, TLS pinning, encrypted credential storage, and service WebView panels.
+- Added light/dark/AMOLED palettes, native live mesh background, adaptive effects, translucent surfaces, portrait and landscape layouts, and supplied launcher artwork.
+- Added API/provider unit tests and developer documentation. Real service deployments and 24-hour performance are not yet verified.

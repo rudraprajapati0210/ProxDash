@@ -1,0 +1,36 @@
+# Android and Gradle outputs
+.gradle/
+.kotlin/
+**/build/
+out/
+*.apk
+*.aab
+*.apks
+*.dex
+*.class
+
+# Local IDE and SDK state
+.idea/
+*.iml
+local.properties
+.DS_Store
+Thumbs.db
+
+# Credentials and signing material
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+key.properties
+google-services.json
+
+# Local verification and agent handoff
+captures/
+.verification/
+PROGRESS.md
+ISA.md
+proxdash_agent_prompt.md
