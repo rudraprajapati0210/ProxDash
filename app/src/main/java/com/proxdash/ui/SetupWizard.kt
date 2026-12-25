@@ -157,14 +157,26 @@ fun SetupWizard(
                         }
                     }
                     if (step == 1) {
+                        item {
+                            WizardCard {
+                                Text("Connect to", style = MaterialTheme.typography.titleLarge)
+                                WizardChoices("System", ServerKind.entries, draft.kind,
+                                    { if (it == ServerKind.PROXMOX) "Proxmox VE" else "Ubuntu / Linux" }) { kind ->
+                                    if (kind != draft.kind) {
+                                        update(draft.copy(kind = kind,
+                                            displayName = if (kind == ServerKind.LINUX) "Linux" else "Proxmox",
+                                            localAddress = "", remoteAddress = "", nodeName = "",
+                                            tokenId = "", username = "", localFingerprint = "",
+                                            remoteFingerprint = "", sshFingerprint = "", lastActive = null))
+                                        secret = ""
+                                    }
+                                }
+                            }
+                        }
                         if (draft.kind == ServerKind.LINUX) {
                             item {
                                 WizardCard {
                                     Text("Linux over SSH", style = MaterialTheme.typography.titleLarge)
-                                    WizardChoices("Computer type", ServerKind.entries, draft.kind,
-                                        { if (it == ServerKind.PROXMOX) "Proxmox VE" else "Ubuntu / Linux" }) {
-                                        update(draft.copy(kind = it)); secret = ""
-                                    }
                                     WizardField("Display name", draft.displayName) { update(draft.copy(displayName = it)) }
                                     WizardField("SSH host and port", draft.localAddress, "192.0.2.10:22") {
                                         update(draft.copy(localAddress = it, sshFingerprint = ""))

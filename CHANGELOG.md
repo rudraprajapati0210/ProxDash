@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.1
 
-- Added an in-progress Linux SSH connection path with pinned host keys, read-only host and Docker metrics, searchable processes, drive details, and a diagnostic console view.
+- Added a Linux SSH option on the same connection page as Proxmox, with pinned host keys, read-only host and Docker metrics, searchable processes, drive details, and a diagnostic console view.
 - Added a hold gesture for Proxmox host power confirmation and initial motion refinements. A real Linux host test and the remaining design pass are still pending.
 
 ## 0.1.0 — 2026-12-10
