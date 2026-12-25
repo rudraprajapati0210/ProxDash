@@ -37,6 +37,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -96,6 +97,7 @@ import com.proxdash.data.stitchHistory
 import com.proxdash.data.ThemeChoice
 import com.proxdash.network.ConnectionTester
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -754,9 +756,41 @@ private fun PowerControls(target: PowerTarget, progress: PowerProgress?, actions
                     if (target.isHost) OutlinedTextField(typedNode, onValueChange = { typedNode = it }, label = { Text("Node name") }, singleLine = true)
                 }
             },
-            confirmButton = { TextButton(onClick = { pending = null; onPower(target, action) },
-                enabled = !target.isHost || typedNode == target.node) { Text("Confirm ${action.label}") } },
+            confirmButton = {
+                if (target.isHost) HoldConfirmButton(typedNode == target.node, action.label) {
+                    pending = null; onPower(target, action)
+                } else TextButton(onClick = { pending = null; onPower(target, action) }) {
+                    Text("Confirm ${action.label}")
+                }
+            },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun HoldConfirmButton(enabled: Boolean, label: String, onConfirmed: () -> Unit) {
+    val fill = remember { Animatable(0f) }
+    val duration = if (LocalMotionPolicy.current.durationMs == 0) 1000 else 1200
+    Box(Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (enabled) 0.8f else 0.35f),
+        RoundedCornerShape(20.dp)).pointerInput(enabled, duration) {
+        detectTapGestures(onPress = {
+            if (enabled) {
+                coroutineScope {
+                    val hold = launch {
+                        fill.animateTo(1f, tween(duration))
+                        onConfirmed()
+                    }
+                    tryAwaitRelease()
+                    hold.cancel()
+                    fill.snapTo(0f)
+                }
+            }
+        })
+    }.padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Column {
+            Text("Hold to $label", color = MaterialTheme.colorScheme.onPrimaryContainer)
+            LinearProgressIndicator(progress = { fill.value }, modifier = Modifier.width(112.dp))
+        }
     }
 }
 
