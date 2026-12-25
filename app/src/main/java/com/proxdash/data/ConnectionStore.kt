@@ -23,6 +23,7 @@ enum class AuthMode { TOKEN, PASSWORD }
 enum class AddressMode { AUTOMATIC, LOCAL, REMOTE }
 enum class EndpointKind { LOCAL, REMOTE }
 enum class TlsMode { SYSTEM, PINNED, INSECURE }
+enum class ServerKind { PROXMOX, LINUX }
 
 data class ServerConfig(
     val completed: Boolean = false,
@@ -39,6 +40,8 @@ data class ServerConfig(
     val localFingerprint: String = "",
     val remoteFingerprint: String = "",
     val lastActive: EndpointKind? = null,
+    val kind: ServerKind = ServerKind.PROXMOX,
+    val sshFingerprint: String = "",
 )
 
 class ConnectionStore(context: Context) {
@@ -61,6 +64,8 @@ class ConnectionStore(context: Context) {
             localFingerprint = prefs[LOCAL_FINGERPRINT] ?: "",
             remoteFingerprint = prefs[REMOTE_FINGERPRINT] ?: "",
             lastActive = prefs[LAST_ACTIVE]?.let { enumValueOrNull<EndpointKind>(it) },
+            kind = enumValue(prefs[SERVER_KIND], ServerKind.PROXMOX),
+            sshFingerprint = prefs[SSH_FINGERPRINT] ?: "",
         )
     }
 
@@ -96,6 +101,8 @@ class ConnectionStore(context: Context) {
             prefs[TLS_MODE] = draft.tlsMode.name
             prefs[LOCAL_FINGERPRINT] = draft.localFingerprint
             prefs[REMOTE_FINGERPRINT] = draft.remoteFingerprint
+            prefs[SERVER_KIND] = draft.kind.name
+            prefs[SSH_FINGERPRINT] = draft.sshFingerprint.trim()
             draft.lastActive?.let { prefs[LAST_ACTIVE] = it.name }
         }
     }
@@ -109,7 +116,7 @@ class ConnectionStore(context: Context) {
     }
 
     private fun sameCredentialScope(a: ServerConfig, b: ServerConfig): Boolean =
-        a.completed && a.localAddress.trim() == b.localAddress.trim() &&
+        a.completed && a.kind == b.kind && a.localAddress.trim() == b.localAddress.trim() &&
             a.remoteAddress.trim() == b.remoteAddress.trim() && a.authMode == b.authMode &&
             a.tokenId.trim() == b.tokenId.trim() && a.username.trim() == b.username.trim() &&
             a.realm.trim() == b.realm.trim()
@@ -135,6 +142,8 @@ class ConnectionStore(context: Context) {
         val LOCAL_FINGERPRINT = stringPreferencesKey("local_fingerprint")
         val REMOTE_FINGERPRINT = stringPreferencesKey("remote_fingerprint")
         val LAST_ACTIVE = stringPreferencesKey("last_active")
+        val SERVER_KIND = stringPreferencesKey("server_kind")
+        val SSH_FINGERPRINT = stringPreferencesKey("ssh_fingerprint")
     }
 }
 

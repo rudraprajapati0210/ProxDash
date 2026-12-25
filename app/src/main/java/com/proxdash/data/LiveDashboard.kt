@@ -65,7 +65,7 @@ class LiveDashboard(private val connectionStore: ConnectionStore, private val se
             combine(connectionStore.config, settings.settings) { config, prefs -> config to prefs.refreshSeconds }
                 .collectLatest { (config, seconds) ->
                     poller.stop()
-                    if (!config.completed || config.nodeName.isBlank()) return@collectLatest
+                    if (!config.completed || config.kind != ServerKind.PROXMOX || config.nodeName.isBlank()) return@collectLatest
                     if (config.copy(lastActive = null) != cachedConfig) {
                         cachedConfig = config.copy(lastActive = null)
                         sessions.clear()

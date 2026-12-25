@@ -89,6 +89,7 @@ import com.proxdash.data.PowerProgress
 import com.proxdash.data.PowerTarget
 import com.proxdash.data.RrdState
 import com.proxdash.data.ServerConfig
+import com.proxdash.data.ServerKind
 import com.proxdash.data.SettingsRepository
 import com.proxdash.data.TaskLogState
 import com.proxdash.data.stitchHistory
@@ -143,6 +144,16 @@ fun ProxDashApp(repository: SettingsRepository, connectionStore: ConnectionStore
         SetupWizard(savedConfig, repository, connectionStore, tester, backgroundBudget, effectsRuntime.visible,
             editingConnection,
             onDone = { editingConnection = false }, onCancel = { editingConnection = false })
+        return
+    }
+    if (savedConfig.kind == ServerKind.LINUX) {
+        ProxDashTheme(settings.theme, settings.palette) {
+            CompositionLocalProvider(LocalMotionPolicy provides motion) {
+                LinuxHome(savedConfig, connectionStore, settings, effectsRuntime.visible,
+                    onEdit = { editingConnection = true },
+                    onTheme = { choice -> appScope.launch { repository.setTheme(choice) } })
+            }
+        }
         return
     }
 

@@ -1,6 +1,6 @@
 # ProxDash
 
-A native Android dashboard for one Proxmox VE server, its guests, and the service apps you choose to add.
+A native Android dashboard for a Proxmox VE server or a Linux computer, its resources, and the service apps you choose to add.
 
 [![Android CI](https://github.com/rudraprajapati0210/ProxDash/actions/workflows/android.yml/badge.svg)](https://github.com/rudraprajapati0210/ProxDash/actions/workflows/android.yml) ![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84) ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF) [![MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
@@ -15,6 +15,7 @@ These emulator captures show a deliberately unreachable **sample** node. Live va
 
 ## Features
 
+- **Linux (beta):** choose Ubuntu / Linux during setup, connect over SSH with a password and a confirmed SHA-256 host-key fingerprint, and see live CPU, RAM, swap, temperature when exposed by the kernel, storage mounts, network rates, top processes, and running Docker containers with available CPU/memory stats. A read-only terminal-style view shows collected diagnostics. Linux SSH has parser tests and a successful Android build, but has not been exercised against a real Linux host yet. SSH key login and arbitrary terminal commands are not implemented.
 - **Overview:** server and active local/remote address status, real CPU/RAM/root-storage gauges, uptime, guest counts, a live CPU trend and favorite service links.
 - **Proxmox:** node version, kernel, CPU, load, memory and swap, storage, network and disk rates, cluster/disk health when available, recent tasks and task logs.
 - **VMs and containers:** QEMU and LXC tiles with observed CPU, memory, disk and network usage; detail charts, configuration, snapshots, guest tasks and optional QEMU guest-agent data. Start, Shutdown, Reboot, Stop and Reset require confirmation and show task progress.
@@ -30,7 +31,7 @@ These emulator captures show a deliberately unreachable **sample** node. Live va
 ## Requirements and installation
 
 - Android 7.0 (API 24) or newer.
-- A reachable Proxmox VE HTTPS endpoint, usually port 8006, and an account/token with the privileges below.
+- A reachable Proxmox VE HTTPS endpoint, usually port 8006, or a Linux computer with SSH enabled. The Linux account needs permission to read system metrics and access Docker to list containers.
 - To build: Android SDK platform **37.1**, JDK 17 or newer and the included Gradle wrapper.
 
 Download the signed debug APK from the [v0.1.0 release](https://github.com/rudraprajapati0210/ProxDash/releases/tag/v0.1.0), or build and install it locally:
@@ -42,7 +43,7 @@ Download the signed debug APK from the [v0.1.0 release](https://github.com/rudra
 
 On macOS/Linux, use `./gradlew` and your SDK's `adb`. The debug APK is signed with the standard local debug key; production signing material is not in this repository.
 
-On first launch, enter a display name and local HTTPS address, optionally add a remote address, choose token or username/password authentication, and press **Test connection**. For a self-signed certificate, inspect and confirm the fingerprint separately for each address. Choose display preferences, then open the dashboard. Settings stays in the top-right floating gear.
+On first launch, choose Proxmox VE or Ubuntu / Linux. For Proxmox, enter a display name and local HTTPS address, optionally add a remote address, choose token or username/password authentication, and press **Test connection**. For a self-signed certificate, inspect and confirm the fingerprint separately for each address. For Linux, enter the SSH host, username and password; inspect its SSH host key and compare the fingerprint with a trusted view of that computer before confirming it. Choose display preferences, then open the dashboard.
 
 ## Proxmox API token and permissions
 

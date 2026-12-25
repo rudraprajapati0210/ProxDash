@@ -59,6 +59,8 @@ import com.proxdash.data.ConnectionStore
 import com.proxdash.data.EndpointKind
 import com.proxdash.data.OrientationChoice
 import com.proxdash.data.ServerConfig
+import com.proxdash.data.ServerKind
+import com.proxdash.data.LinuxSsh
 import com.proxdash.data.SettingsRepository
 import com.proxdash.data.ThemeChoice
 import com.proxdash.data.TlsMode
@@ -69,10 +71,12 @@ import kotlinx.coroutines.launch
 private val serverConfigSaver = listSaver<ServerConfig, String>(
     save = { c -> listOf(c.completed.toString(), c.displayName, c.localAddress, c.remoteAddress,
         c.addressMode.name, c.authMode.name, c.tokenId, c.username, c.realm, c.nodeName,
-        c.tlsMode.name, c.localFingerprint, c.remoteFingerprint, c.lastActive?.name.orEmpty()) },
+        c.tlsMode.name, c.localFingerprint, c.remoteFingerprint, c.lastActive?.name.orEmpty(),
+        c.kind.name, c.sshFingerprint) },
     restore = { v -> ServerConfig(v[0].toBoolean(), v[1], v[2], v[3], AddressMode.valueOf(v[4]),
         AuthMode.valueOf(v[5]), v[6], v[7], v[8], v[9], TlsMode.valueOf(v[10]), v[11], v[12],
-        v[13].takeIf { it.isNotBlank() }?.let(EndpointKind::valueOf)) },
+        v[13].takeIf { it.isNotBlank() }?.let(EndpointKind::valueOf),
+        v.getOrNull(14)?.let(ServerKind::valueOf) ?: ServerKind.PROXMOX, v.getOrNull(15).orEmpty()) },
 )
 
 @Composable
@@ -103,6 +107,7 @@ fun SetupWizard(
     var preview by remember { mutableStateOf<Pair<EndpointKind, String>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val linuxSsh = remember { LinuxSsh() }
 
     fun update(value: ServerConfig) {
         draft = value
@@ -139,14 +144,82 @@ fun SetupWizard(
                         item {
                             WizardCard {
                                 Text("Your homelab, at a glance", style = MaterialTheme.typography.headlineSmall)
-                                Text("Connect one Proxmox server. Then this phone can become its always-on dashboard.",
+                                Text("Connect a Proxmox server or a Linux computer for live monitoring.",
                                     style = MaterialTheme.typography.bodyLarge)
                                 Text("Your server details stay on this device. You choose how its certificate is trusted.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                WizardChoices("Computer type", ServerKind.entries, draft.kind,
+                                    { if (it == ServerKind.PROXMOX) "Proxmox VE" else "Ubuntu / Linux (SSH)" }) {
+                                    update(draft.copy(kind = it, displayName = if (it == ServerKind.LINUX) "Linux" else "Proxmox"))
+                                    secret = ""
+                                }
                             }
                         }
                     }
                     if (step == 1) {
+                        if (draft.kind == ServerKind.LINUX) {
+                            item {
+                                WizardCard {
+                                    Text("Linux over SSH", style = MaterialTheme.typography.titleLarge)
+                                    WizardChoices("Computer type", ServerKind.entries, draft.kind,
+                                        { if (it == ServerKind.PROXMOX) "Proxmox VE" else "Ubuntu / Linux" }) {
+                                        update(draft.copy(kind = it)); secret = ""
+                                    }
+                                    WizardField("Display name", draft.displayName) { update(draft.copy(displayName = it)) }
+                                    WizardField("SSH host and port", draft.localAddress, "192.0.2.10:22") {
+                                        update(draft.copy(localAddress = it, sshFingerprint = ""))
+                                    }
+                                    WizardField("Linux username", draft.username, "ubuntu") {
+                                        update(draft.copy(username = it))
+                                    }
+                                    WizardSecretField("SSH password", secret) {
+                                        secret = it; tested = false
+                                    }
+                                    if (editing) Text("Leave the password blank to reuse the saved credential.")
+                                    Text("SSH must be enabled on the computer. The account needs read access to system metrics and Docker access to list containers.")
+                                }
+                            }
+                            item {
+                                WizardCard {
+                                    Text("SSH host identity", style = MaterialTheme.typography.titleLarge)
+                                    Text("Inspect the key, compare its SHA-256 fingerprint with a trusted view of your computer, then confirm it. The password is not sent during inspection.")
+                                    OutlinedButton(onClick = {
+                                        scope.launch {
+                                            busy = true; message = null
+                                            runCatching { linuxSsh.inspect(draft.localAddress) }
+                                                .onSuccess { preview = EndpointKind.LOCAL to it }
+                                                .onFailure { message = it.message }
+                                            busy = false
+                                        }
+                                    }, enabled = draft.localAddress.isNotBlank() && !busy) { Text("Inspect SSH key") }
+                                    preview?.second?.let { fingerprint ->
+                                        Text(fingerprint)
+                                        GlassButton(onClick = { update(draft.copy(sshFingerprint = fingerprint)); preview = null }) {
+                                            Text("Confirm this fingerprint")
+                                        }
+                                    }
+                                    if (draft.sshFingerprint.isNotBlank()) Text("Pinned: ${draft.sshFingerprint}")
+                                    GlassButton(onClick = {
+                                        scope.launch {
+                                            busy = true; message = null
+                                            try {
+                                                val password = secret.ifBlank { connectionStore.secretFor(draft).orEmpty() }
+                                                val sample = linuxSsh.sample(draft.localAddress, draft.username, password, draft.sshFingerprint)
+                                                draft = draft.copy(nodeName = sample.hostname, lastActive = EndpointKind.LOCAL)
+                                                tested = true
+                                                message = "Connected to ${sample.hostname}."
+                                            } catch (failure: Exception) {
+                                                tested = false; message = failure.message ?: "SSH connection failed."
+                                            } finally { busy = false }
+                                        }
+                                    }, enabled = !busy && draft.sshFingerprint.isNotBlank() && draft.username.isNotBlank()) {
+                                        Text(if (busy) "Connecting…" else "Test connection")
+                                    }
+                                    if (busy) CircularProgressIndicator()
+                                    message?.let { Text(it, color = if (tested) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        } else {
                         item {
                             WizardCard {
                                 Text("Server", style = MaterialTheme.typography.titleLarge)
@@ -270,6 +343,7 @@ fun SetupWizard(
                                         color = MaterialTheme.colorScheme.primary)
                                 }
                             }
+                        }
                         }
                     }
                     if (step == 2) {
