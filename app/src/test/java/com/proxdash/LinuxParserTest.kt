@@ -30,6 +30,8 @@ Inter-|   Receive                                                |  Transmit
  eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0
 @@DISK
 /dev/sda1 1000000 400000 /
+@@DRIVES
+{"blockdevices":[{"name":"sda","type":"disk","size":1000000,"model":"Test SSD","rota":false,"tran":"sata"}]}
 @@PROCESS
   PID COMMAND %CPU %MEM
   123 dockerd 3.2 1.4
@@ -45,6 +47,7 @@ Inter-|   Receive                                                |  Transmit
         assertEquals(42.0, sample.temperatureC!!, 0.001)
         assertEquals(8_388_608, sample.memoryAvailable)
         assertEquals(1, sample.disks.size)
+        assertEquals(false, sample.drives.single().rotational)
         assertEquals("jellyfin", sample.containers.single().name)
         assertEquals("2.5%", sample.containers.single().cpu)
         assertEquals(4, sample.cpuCores)

@@ -11,6 +11,8 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 data class LinuxDisk(val source: String, val mount: String, val size: Long, val used: Long)
+data class LinuxDrive(val name: String, val type: String, val size: Long, val model: String?,
+    val transport: String?, val rotational: Boolean?)
 data class LinuxProcess(val pid: Int, val name: String, val cpu: Double, val memory: Double)
 data class LinuxContainer(val id: String, val name: String, val image: String, val status: String,
     val ports: String, val cpu: String? = null, val memory: String? = null)
@@ -21,7 +23,7 @@ data class LinuxSample(val hostname: String, val kernel: String, val uptimeSecon
     val containers: List<LinuxContainer>, val dockerError: String? = null,
     val cpuModel: String? = null, val cpuCores: Int? = null, val load: String? = null,
     val swapTotal: Long = 0, val swapFree: Long = 0,
-    val network: List<LinuxNetwork> = emptyList()) {
+    val network: List<LinuxNetwork> = emptyList(), val drives: List<LinuxDrive> = emptyList()) {
     fun cpuPercent(previous: LinuxSample?): Double? {
         if (previous == null) return null
         val total = cpuTotal - previous.cpuTotal
@@ -112,7 +114,8 @@ class LinuxSsh {
             "printf '@@TEMP\\n'; for f in /sys/class/thermal/thermal_zone*/temp; do test -r \"\$f\" && cat \"\$f\"; done; " +
             "printf '@@NET\\n'; cat /proc/net/dev; " +
             "printf '@@DISK\\n'; df -B1 --output=source,size,used,target -x tmpfs -x devtmpfs 2>/dev/null | tail -n +2; " +
-            "printf '@@PROCESS\\n'; ps -eo pid,comm,pcpu,pmem --sort=-pcpu | head -n 16; " +
+            "printf '@@DRIVES\\n'; lsblk -J -b -o NAME,TYPE,SIZE,MODEL,ROTA,TRAN 2>/dev/null; " +
+            "printf '@@PROCESS\\n'; ps -eo pid,comm,pcpu,pmem --sort=-pcpu; " +
             "printf '@@DOCKER\\n'; docker ps --format '{{json .}}' 2>&1; " +
             "printf '@@STATS\\n'; docker stats --no-stream --format '{{json .}}' 2>&1"
     }
@@ -160,12 +163,23 @@ object LinuxParser {
                 parts[1].toLongOrNull() ?: return@mapNotNull null,
                 parts[9].toLongOrNull() ?: return@mapNotNull null)
         }.filter { it.name != "lo" }
+        val drives = runCatching { JSONObject(lines("DRIVES").joinToString("")) }.getOrNull()
+            ?.optJSONArray("blockdevices")?.let { array ->
+                (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    if (item.optString("type") != "disk") return@mapNotNull null
+                    LinuxDrive(item.optString("name"), item.optString("type"), item.optLong("size"),
+                        item.optString("model").takeIf { it.isNotBlank() && it != "null" },
+                        item.optString("tran").takeIf { it.isNotBlank() && it != "null" },
+                        if (item.isNull("rota")) null else item.optBoolean("rota"))
+                }
+            }.orEmpty()
         return LinuxSample(host[0], host[1], host[2].substringBefore(' ').toDoubleOrNull()?.toLong() ?: 0,
             cpu.take(8).sum(), cpu[3] + cpu[4], mem("MemTotal"), mem("MemAvailable"), temps.maxOrNull(),
             disks, processes, containers,
             lines("DOCKER").firstOrNull { !it.startsWith('{') && it.isNotBlank() },
             extra.firstOrNull()?.substringAfter(':')?.trim(), extra.getOrNull(1)?.toIntOrNull(),
             extra.getOrNull(2)?.split(' ')?.take(3)?.joinToString(" "),
-            mem("SwapTotal"), mem("SwapFree"), network)
+            mem("SwapTotal"), mem("SwapFree"), network, drives)
     }
 }

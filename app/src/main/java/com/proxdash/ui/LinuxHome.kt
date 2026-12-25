@@ -58,8 +58,8 @@ private enum class LinuxTab { OVERVIEW, STORAGE, NETWORK, PROCESSES, DOCKER, TER
 fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSettings,
     visible: Boolean, onEdit: () -> Unit, onTheme: (ThemeChoice) -> Unit) {
     val ssh = remember { LinuxSsh() }
-    var sample by remember { mutableStateOf<LinuxSample?>(null) }
-    var previous by remember { mutableStateOf<LinuxSample?>(null) }
+    var sample by remember(config.localAddress, config.username) { mutableStateOf<LinuxSample?>(null) }
+    var previous by remember(config.localAddress, config.username) { mutableStateOf<LinuxSample?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableStateOf(LinuxTab.OVERVIEW) }
     var loading by remember { mutableStateOf(true) }
@@ -139,9 +139,15 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
                         }
                     } }
                 }
-                LinuxTab.STORAGE -> items(current.disks) { disk ->
-                    LinuxMetric("${disk.source}  ·  ${disk.mount}", "${bytes(disk.used)} / ${bytes(disk.size)}",
-                        if (disk.size > 0) disk.used.toDouble() / disk.size else null)
+                LinuxTab.STORAGE -> {
+                    items(current.drives) { drive -> LinuxCard {
+                        Text("${drive.name}  ·  ${drive.model ?: "Drive"}", style = MaterialTheme.typography.titleMedium)
+                        Text("${bytes(drive.size)}  ·  ${drive.transport ?: "unknown bus"}  ·  ${when (drive.rotational) { false -> "SSD / flash"; true -> "rotational"; null -> "type unknown" }}")
+                    } }
+                    items(current.disks) { disk ->
+                        LinuxMetric("${disk.source}  ·  ${disk.mount}", "${bytes(disk.used)} / ${bytes(disk.size)}",
+                            if (disk.size > 0) disk.used.toDouble() / disk.size else null)
+                    }
                 }
                 LinuxTab.NETWORK -> {
                     val elapsed = (sampledAt - previousAt) / 1000.0
