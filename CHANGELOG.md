@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.3
+
+- Condensed the Linux dock to four icon-only destinations: Overview, Storage, Processes, and Apps. Temperature history and network rates now sit in Overview; Docker and the diagnostic console are selected at the top of Processes.
+- Moved Linux appearance controls into Settings and corrected Matrix text contrast on the Linux dashboard.
+- Added a top-right Linux power control that opens a full-screen sliding confirmation. A continuous three-second hold sends a fixed sudo poweroff command over pinned SSH. This action has not been tested against a live Linux host.
+
 ## 0.2.0-beta.2
 
 - Added a separate live Linux temperature graph and a fixed side dock with distinct monitoring and running-app sections.

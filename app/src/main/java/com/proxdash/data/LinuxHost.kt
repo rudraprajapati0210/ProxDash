@@ -68,7 +68,7 @@ data class SshTarget(val host: String, val port: Int) {
     }
 }
 
-/** Only the fixed, read-only inventory command is sent to the remote shell. */
+/** Fixed inventory and explicitly confirmed power commands use a pinned SSH host key. */
 class LinuxSsh {
     suspend fun inspect(address: String): String = withContext(Dispatchers.IO) {
         val target = SshTarget.parse(address)
@@ -114,6 +114,36 @@ class LinuxSsh {
                             }
                         }
                     }
+                }
+            } finally { session.disconnect() }
+        }
+
+    suspend fun shutdown(address: String, username: String, password: String, fingerprint: String) =
+        withContext(Dispatchers.IO) {
+            require(fingerprint.isNotBlank()) { "Inspect and confirm the SSH host key first." }
+            val target = SshTarget.parse(address)
+            val session = JSch().apply { setHostKeyRepository(FingerprintRepository(fingerprint)) }
+                .getSession(username, target.host, target.port)
+            session.setPassword(password)
+            session.timeout = 15000
+            session.setConfig("StrictHostKeyChecking", "yes")
+            session.setConfig("PreferredAuthentications", "password")
+            try {
+                session.connect(7000)
+                val channel = session.openChannel("exec") as ChannelExec
+                channel.setCommand("sudo -S -p '' systemctl poweroff 2>&1")
+                channel.inputStream.use { output ->
+                    channel.connect(7000)
+                    channel.outputStream.use { stdin ->
+                        stdin.write((password + "\n").toByteArray(Charsets.UTF_8))
+                        stdin.flush()
+                        val response = output.bufferedReader().readText()
+                        if (channel.exitStatus > 0 || response.contains("password is required", true) ||
+                            response.contains("permission denied", true) || response.contains("not in the sudoers", true)) {
+                            throw IllegalStateException("Shutdown was rejected. Check sudo permission for systemctl poweroff.")
+                        }
+                    }
+                    channel.disconnect()
                 }
             } finally { session.disconnect() }
         }
