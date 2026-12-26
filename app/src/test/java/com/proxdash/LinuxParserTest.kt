@@ -2,6 +2,7 @@ package com.proxdash
 
 import com.proxdash.data.LinuxParser
 import com.proxdash.data.SshTarget
+import com.proxdash.data.needsDockerSudo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -50,6 +51,10 @@ Inter-|   Receive                                                |  Transmit
         assertEquals(false, sample.drives.single().rotational)
         assertEquals("jellyfin", sample.containers.single().name)
         assertEquals("2.5%", sample.containers.single().cpu)
+        assertEquals("http://labbox:8096", sample.containers.single().copy(
+            ports = "0.0.0.0:8096->8096/tcp").webUrl("labbox:22"))
+        assertEquals(null, sample.containers.single().copy(
+            ports = "0.0.0.0:5432->5432/tcp").webUrl("labbox:22"))
         assertEquals(4, sample.cpuCores)
         assertEquals(1, sample.network.size)
         assertNull(sample.cpuPercent(null))
@@ -76,5 +81,10 @@ Inter-|   Receive                                                |  Transmit
         for (bad in listOf("user@labbox", "labbox/path", "labbox:0")) {
             runCatching { SshTarget.parse(bad) }.onSuccess { throw AssertionError("Accepted $bad") }
         }
+    }
+
+    @Test fun sudoRetryOnlyForDockerPermissionError() {
+        assertEquals(true, needsDockerSudo("permission denied while trying to connect to the Docker daemon"))
+        assertEquals(false, needsDockerSudo("docker: command not found"))
     }
 }

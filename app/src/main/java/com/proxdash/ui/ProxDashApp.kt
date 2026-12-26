@@ -153,7 +153,8 @@ fun ProxDashApp(repository: SettingsRepository, connectionStore: ConnectionStore
             CompositionLocalProvider(LocalMotionPolicy provides motion) {
                 LinuxHome(savedConfig, connectionStore, settings, effectsRuntime.visible,
                     onEdit = { editingConnection = true },
-                    onTheme = { choice -> appScope.launch { repository.setTheme(choice) } })
+                    onTheme = { choice -> appScope.launch { repository.setTheme(choice) } },
+                    onPalette = { choice -> appScope.launch { repository.setPalette(choice) } })
             }
         }
         return
@@ -1149,6 +1150,7 @@ private fun PaletteChoice.displayName(): String = when (this) {
     PaletteChoice.CLASSIC_BLUE -> "Classic Blue"
     PaletteChoice.VIVA_MAGENTA -> "Viva Magenta"
     PaletteChoice.MOCHA_MOUSSE -> "Mocha Mousse"
+    PaletteChoice.MATRIX -> "Matrix Green"
     PaletteChoice.MATERIAL_YOU -> "Material You"
 }
 

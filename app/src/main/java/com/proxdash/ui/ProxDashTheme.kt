@@ -70,14 +70,22 @@ fun ProxDashTheme(choice: ThemeChoice, palette: PaletteChoice = PaletteChoice.VE
         ThemeChoice.DARK, ThemeChoice.AMOLED -> true
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
     }
+    val matrix = palette == PaletteChoice.MATRIX
     val context = LocalContext.current
     val dynamic = palette == PaletteChoice.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val scheme = if (dynamic) {
+    val scheme = if (matrix) darkColorScheme(
+        primary = Color(0xFF55F27D), onPrimary = Color(0xFF00270D),
+        primaryContainer = Color(0xFF124C27), onPrimaryContainer = Color(0xFFC7FFD2),
+        secondary = Color(0xFF8CEFA5), background = Color(0xFF050B07),
+        onBackground = Color(0xFFE3F9E7), surface = Color(0xFF09120C),
+        surfaceContainer = Color(0xFF102018), surfaceContainerHigh = Color(0xFF173023),
+        onSurface = Color(0xFFE3F9E7), onSurfaceVariant = Color(0xFFA6CBAF))
+    else if (dynamic) {
         if (darkMode) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else paletteScheme(if (palette == PaletteChoice.MATERIAL_YOU) PaletteChoice.VERY_PERI else palette, darkMode)
     val finalScheme = if (choice == ThemeChoice.AMOLED) scheme.copy(background = Color.Black, surface = Color.Black,
         surfaceContainerLowest = Color.Black) else scheme
-    val panelAlpha = if (darkMode) 0.70f else 0.66f
+    val panelAlpha = if (darkMode || matrix) 0.70f else 0.66f
     val airyScheme = finalScheme.copy(
         primaryContainer = finalScheme.primaryContainer.copy(alpha = 0.78f),
         secondaryContainer = finalScheme.secondaryContainer.copy(alpha = 0.78f),

@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import com.proxdash.data.BackgroundBudget
 import com.proxdash.data.PaletteChoice
 import kotlinx.coroutines.delay
@@ -44,6 +47,10 @@ internal fun LiveBackground(budget: BackgroundBudget, visible: Boolean, palette:
             lerp(scheme.primaryContainer, Color.White, 0.25f))
     }
     val tint = if (dark) 0.24f else 0.42f
+    val rainPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.MONOSPACE
+        textSize = 18f
+    } }
     var seconds by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(budget.framesPerSecond, visible) {
         if (!visible || budget.framesPerSecond == 0) { seconds = 0f; return@LaunchedEffect }
@@ -56,6 +63,26 @@ internal fun LiveBackground(budget: BackgroundBudget, visible: Boolean, palette:
     Canvas(modifier.fillMaxSize()) {
         drawRect(base)
         if (budget.layers == 0) return@Canvas
+        if (palette == PaletteChoice.MATRIX) {
+            val columns = (size.width / 30f).toInt().coerceIn(8, 48)
+            val rows = (size.height / 32f).toInt().coerceIn(8, 36)
+            val glyphs = "01ABCDEF[]{}<>/"
+            for (column in 0 until columns) {
+                val drift = if (visible) (seconds * (9 + column % 5)).toInt() else 0
+                for (row in 0 until rows) {
+                    val head = (drift + column * 7) % rows
+                    val distance = (row - head + rows) % rows
+                    if (distance > 9) continue
+                    rainPaint.color = android.graphics.Color.argb(
+                        if (distance == 0) 115 else (60 - distance * 5).coerceAtLeast(8),
+                        75, 236, 113)
+                    val char = glyphs[(column * 17 + row * 13 + drift / 3) % glyphs.length].toString()
+                    drawContext.canvas.nativeCanvas.drawText(char, column * size.width / columns,
+                        row * size.height / rows, rainPaint)
+                }
+            }
+            return@Canvas
+        }
         val time = seconds
         val span = maxOf(size.width, size.height)
         repeat(budget.layers) { index ->

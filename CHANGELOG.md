@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.2
+
+- Added a separate live Linux temperature graph and a fixed side dock with distinct monitoring and running-app sections.
+- Docker permission errors now trigger a sudo retry over pinned SSH using the saved login password through standard input. Running containers appear automatically on the Linux Apps page; published web ports provide open links.
+- Added an original Matrix-inspired green palette and animated ASCII background to Linux and Proxmox themes, plus Linux theme controls.
+- Live sudo, Docker URLs, and thermals remain dependent on the connected host and have not been verified against a real Ubuntu server.
+
 ## 0.2.0-beta.1
 
 - Added a Linux SSH option on the same connection page as Proxmox, with pinned host keys, read-only host and Docker metrics, searchable processes, drive details, and a diagnostic console view.

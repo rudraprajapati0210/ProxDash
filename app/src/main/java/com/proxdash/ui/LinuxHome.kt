@@ -7,6 +7,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +17,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,6 +42,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
+import android.content.res.Configuration
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -47,17 +56,21 @@ import com.proxdash.data.LinuxSample
 import com.proxdash.data.LinuxSsh
 import com.proxdash.data.ServerConfig
 import com.proxdash.data.ThemeChoice
+import com.proxdash.data.PaletteChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.util.Locale
 import android.os.SystemClock
 
-private enum class LinuxTab { OVERVIEW, STORAGE, NETWORK, PROCESSES, DOCKER, TERMINAL }
+private enum class LinuxTab { OVERVIEW, TEMPERATURE, STORAGE, NETWORK, PROCESSES, DOCKER, APPS, TERMINAL, THEME }
 
 @Composable
 fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSettings,
-    visible: Boolean, onEdit: () -> Unit, onTheme: (ThemeChoice) -> Unit) {
+    visible: Boolean, onEdit: () -> Unit, onTheme: (ThemeChoice) -> Unit,
+    onPalette: (PaletteChoice) -> Unit) {
     val ssh = remember { LinuxSsh() }
+    val uriHandler = LocalUriHandler.current
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var sample by remember(config.localAddress, config.username) { mutableStateOf<LinuxSample?>(null) }
     var previous by remember(config.localAddress, config.username) { mutableStateOf<LinuxSample?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -67,6 +80,7 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
     var previousAt by remember { mutableStateOf(0L) }
     var searchOpen by remember { mutableStateOf(false) }
     var processQuery by remember { mutableStateOf("") }
+    var temperatures by remember(config.localAddress) { mutableStateOf<List<Double?>>(emptyList()) }
     LaunchedEffect(config, settings.refreshSeconds, visible) {
         if (!visible) return@LaunchedEffect
         while (true) {
@@ -76,6 +90,7 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
                 previous = sample
                 previousAt = sampledAt
                 sample = next
+                temperatures = (temperatures + next.temperatureC).takeLast(60)
                 sampledAt = SystemClock.elapsedRealtime()
                 error = null
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -87,7 +102,28 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
     Box(Modifier.fillMaxSize()) {
         LiveBackground(com.proxdash.data.backgroundBudget(settings.background,
             com.proxdash.data.EffectsTier.FULL, settings.animations, true), visible, settings.palette)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp),
+        Row(Modifier.fillMaxSize()) {
+        if (landscape) Column(Modifier.width(148.dp).fillMaxHeight().background(
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)).verticalScroll(rememberScrollState())
+            .padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("PD", style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(12.dp))
+            listOf(LinuxTab.OVERVIEW, LinuxTab.TEMPERATURE, LinuxTab.STORAGE,
+                LinuxTab.PROCESSES, LinuxTab.DOCKER, LinuxTab.APPS, LinuxTab.THEME).forEach { target ->
+                FilterChip(selected = tab == target, onClick = { tab = target },
+                    label = { Text(target.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                    modifier = Modifier.fillMaxWidth())
+            }
+            if (!sample?.containers.isNullOrEmpty()) {
+                Text("RUNNING", style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 12.dp, start = 12.dp))
+                sample?.containers?.filter { it.webUrl(config.localAddress) != null }?.forEach { container ->
+                    TextButton(onClick = { container.webUrl(config.localAddress)?.let(uriHandler::openUri) },
+                        modifier = Modifier.fillMaxWidth()) { Text(container.name, maxLines = 1) }
+                }
+            }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxSize(), contentPadding = PaddingValues(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -113,6 +149,19 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
                 Text("Verifying the SSH host and collecting the first sample.")
             } }
             error?.let { problem -> item { LinuxCard { Text(problem, color = MaterialTheme.colorScheme.error) } } }
+            if (tab == LinuxTab.THEME) item { LinuxCard {
+                Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    ThemeChoice.entries.forEach { choice ->
+                        FilterChip(selected = settings.theme == choice, onClick = { onTheme(choice) },
+                            label = { Text(choice.name.lowercase()) }, modifier = Modifier.padding(end = 8.dp))
+                    }
+                }
+                FilterChip(selected = settings.palette == PaletteChoice.MATRIX,
+                    onClick = { onPalette(if (settings.palette == PaletteChoice.MATRIX)
+                        PaletteChoice.VERY_PERI else PaletteChoice.MATRIX) },
+                    label = { Text("Matrix green") })
+            } }
             val current = sample
             if (current != null) when (tab) {
                 LinuxTab.OVERVIEW -> {
@@ -129,16 +178,14 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
                         if (current.swapTotal > 0) Text("Swap ${bytes(current.swapTotal - current.swapFree)} / ${bytes(current.swapTotal)}")
                         Text("${current.disks.size} storage mounts  ·  ${current.containers.size} running containers")
                     } }
-                    item { LinuxCard {
-                        Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.AMOLED).forEach { choice ->
-                                FilterChip(selected = settings.theme == choice, onClick = { onTheme(choice) },
-                                    label = { Text(choice.name.lowercase()) }, modifier = Modifier.padding(end = 8.dp))
-                            }
-                        }
-                    } }
                 }
+                LinuxTab.TEMPERATURE -> item { LinuxCard {
+                    Text("Temperature history", style = MaterialTheme.typography.titleLarge)
+                    Text(current.temperatureC?.let { "${fmt(it)} °C" } ?: "Sensor unavailable")
+                    if (temperatures.any { it != null }) TemperatureGraph(temperatures)
+                    else Text("Linux did not expose a readable temperature sensor.")
+                } }
+                LinuxTab.THEME -> Unit
                 LinuxTab.STORAGE -> {
                     items(current.drives) { drive -> LinuxCard {
                         Text("${drive.name}  ·  ${drive.model ?: "Drive"}", style = MaterialTheme.typography.titleMedium)
@@ -188,6 +235,19 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
                             Text("CPU ${container.cpu ?: "—"}   RAM ${container.memory ?: "—"}")
                     } }
                 }
+                LinuxTab.APPS -> {
+                    item { Text("Running Docker apps", style = MaterialTheme.typography.titleLarge) }
+                    if (current.containers.isEmpty()) item { LinuxCard {
+                        Text(current.dockerError ?: "No running containers found.")
+                    } }
+                    items(current.containers) { container -> LinuxCard {
+                        Text(container.name, style = MaterialTheme.typography.titleMedium)
+                        Text(container.image)
+                        val url = container.webUrl(config.localAddress)
+                        if (url == null) Text("No published web port; cannot open from this device.")
+                        else TextButton(onClick = { uriHandler.openUri(url) }) { Text("Open $url") }
+                    } }
+                }
                 LinuxTab.TERMINAL -> item { LinuxCard {
                     Text("Read-only system console", style = MaterialTheme.typography.titleMedium)
                     Text("$ hostname\n${current.hostname}\n$ uname -r\n${current.kernel}\n$ uptime\n${current.uptimeSeconds / 3600} hours\n$ docker ps\n${current.containers.size} running",
@@ -197,6 +257,27 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
                 } }
             }
         }
+        }
+    }
+}
+
+@Composable private fun TemperatureGraph(samples: List<Double?>) {
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.fillMaxWidth().padding(vertical = 12.dp).then(Modifier.height(140.dp))) {
+        val valid = samples.filterNotNull()
+        if (valid.size < 2) return@Canvas
+        val low = (valid.minOrNull() ?: 0.0) - 2.0
+        val span = ((valid.maxOrNull() ?: 1.0) - low + 2.0).coerceAtLeast(4.0)
+        val path = Path()
+        var drawing = false
+        samples.forEachIndexed { index, value ->
+            if (value == null) { drawing = false; return@forEachIndexed }
+            val x = size.width * index / (samples.size - 1).coerceAtLeast(1)
+            val y = size.height * (1f - ((value - low) / span).toFloat())
+            if (!drawing) path.moveTo(x, y) else path.lineTo(x, y)
+            drawing = true
+        }
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
     }
 }
 

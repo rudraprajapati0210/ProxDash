@@ -14,7 +14,7 @@ private val Context.settingsStore by preferencesDataStore(name = "settings")
 
 enum class OrientationChoice { LANDSCAPE, REVERSE_LANDSCAPE, PORTRAIT, AUTO_ROTATE }
 enum class ThemeChoice { LIGHT, DARK, AMOLED, SYSTEM }
-enum class PaletteChoice { VERY_PERI, ULTRA_VIOLET, CLASSIC_BLUE, VIVA_MAGENTA, MOCHA_MOUSSE, MATERIAL_YOU }
+enum class PaletteChoice { VERY_PERI, ULTRA_VIOLET, CLASSIC_BLUE, VIVA_MAGENTA, MOCHA_MOUSSE, MATRIX, MATERIAL_YOU }
 enum class BackgroundChoice { OFF, STATIC, SUBTLE, FULL }
 enum class EffectsChoice { AUTO, FULL, REDUCED, MINIMAL }
 enum class AnimationChoice { FULL, REDUCED, OFF }

@@ -15,8 +15,21 @@ data class LinuxDrive(val name: String, val type: String, val size: Long, val mo
     val transport: String?, val rotational: Boolean?)
 data class LinuxProcess(val pid: Int, val name: String, val cpu: Double, val memory: Double)
 data class LinuxContainer(val id: String, val name: String, val image: String, val status: String,
-    val ports: String, val cpu: String? = null, val memory: String? = null)
+    val ports: String, val cpu: String? = null, val memory: String? = null) {
+    fun webUrl(sshAddress: String): String? {
+        val published = Regex(":(\\d+)->\\d+/tcp").findAll(ports)
+            .mapNotNull { it.groupValues[1].toIntOrNull() }.distinct().toList()
+        val webPorts = setOf(80, 443, 3000, 5000, 8000, 8001, 8080, 8096, 8443, 8920, 9443, 2283)
+        val nonWebPorts = setOf(21, 22, 25, 53, 110, 143, 1883, 3306, 5432, 6379, 27017)
+        val port = published.firstOrNull { it in webPorts }
+            ?: published.firstOrNull { it !in nonWebPorts } ?: return null
+        val host = SshTarget.parse(sshAddress).host
+        val scheme = if (port in setOf(443, 8443, 9443, 8920)) "https" else "http"
+        return "$scheme://$host:$port"
+    }
+}
 data class LinuxNetwork(val name: String, val received: Long, val sent: Long)
+fun needsDockerSudo(error: String?): Boolean = error?.contains("permission denied", ignoreCase = true) == true
 data class LinuxSample(val hostname: String, val kernel: String, val uptimeSeconds: Long,
     val cpuTotal: Long, val cpuIdle: Long, val memoryTotal: Long, val memoryAvailable: Long,
     val temperatureC: Double?, val disks: List<LinuxDisk>, val processes: List<LinuxProcess>,
@@ -85,7 +98,22 @@ class LinuxSsh {
                     channel.connect(7000)
                     val output = input.bufferedReader().readText()
                     channel.disconnect()
-                    LinuxParser.parse(output)
+                    val first = LinuxParser.parse(output)
+                    if (!needsDockerSudo(first.dockerError)) first
+                    else {
+                        val retry = session.openChannel("exec") as ChannelExec
+                        retry.setCommand(SUDO_DOCKER)
+                        retry.inputStream.use { sudoOutput ->
+                            retry.connect(7000)
+                            retry.outputStream.use { stdin ->
+                                stdin.write((password + "\n").toByteArray(Charsets.UTF_8))
+                                stdin.flush()
+                                val elevated = sudoOutput.bufferedReader().readText()
+                                retry.disconnect()
+                                LinuxParser.parse(output.substringBefore("@@DOCKER") + elevated)
+                            }
+                        }
+                    }
                 }
             } finally { session.disconnect() }
         }
@@ -107,6 +135,9 @@ class LinuxSsh {
     }
 
     private companion object {
+        const val SUDO_DOCKER = "sudo -S -p '' sh -c 'printf \"@@DOCKER\\n\"; " +
+            "docker ps --format \"{{json .}}\" 2>&1; printf \"@@STATS\\n\"; " +
+            "docker stats --no-stream --format \"{{json .}}\" 2>&1'"
         const val INVENTORY = "LC_ALL=C; printf '@@HOST\\n'; hostname; uname -r; cat /proc/uptime; " +
             "printf '@@CPU\\n'; head -n 1 /proc/stat; " +
             "printf '@@MEM\\n'; grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo; " +
