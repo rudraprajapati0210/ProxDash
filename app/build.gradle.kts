@@ -13,8 +13,8 @@ android {
         applicationId = "com.proxdash"
         minSdk = 24
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.2.0-beta.3"
+        versionCode = 5
+        versionName = "0.2.0-beta.4"
     }
 
     buildFeatures { compose = true }

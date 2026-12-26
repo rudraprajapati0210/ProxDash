@@ -15,7 +15,7 @@ These emulator captures show a deliberately unreachable **sample** node. Live va
 
 ## Features
 
-- **Linux (beta):** choose Ubuntu / Linux during setup, connect over SSH with a password and a confirmed SHA-256 host-key fingerprint. The four-icon dock opens Overview (CPU, RAM, temperature graph, network), Storage, Processes (with Docker and diagnostic console selectors), and Apps. Docker permission errors trigger a sudo retry using the saved SSH password; a different sudo password is not yet supported. Running containers appear automatically in Apps, with open links when Docker publishes a web port. Linux appearance controls are in Settings. The top-right power control requires a continuous three-second hold before sending a sudo shutdown command. Linux SSH has parser tests and a successful Android build, but has not been exercised against a real Linux host yet. SSH key login and arbitrary terminal commands are not implemented.
+- **Linux (beta):** choose Ubuntu / Linux during setup, connect over SSH with a password and a confirmed SHA-256 host-key fingerprint. The four-icon dock opens Overview (CPU, RAM, temperature graph, network), Storage, Processes (with Docker and diagnostic console selectors), and Apps. Docker permission errors trigger a sudo retry using the saved SSH password; a different sudo password is not yet supported. Running containers appear automatically in Apps, with open links when Docker publishes a web port. Linux Settings includes orientation and appearance choices. The top-right power control requires a continuous three-second hold before sending a sudo shutdown command. Linux SSH has parser tests and a successful Android build, but has not been exercised against a real Linux host yet. SSH key login and arbitrary terminal commands are not implemented.
 - **Overview:** server and active local/remote address status, real CPU/RAM/root-storage gauges, uptime, guest counts, a live CPU trend and favorite service links.
 - **Proxmox:** node version, kernel, CPU, load, memory and swap, storage, network and disk rates, cluster/disk health when available, recent tasks and task logs.
 - **VMs and containers:** QEMU and LXC tiles with observed CPU, memory, disk and network usage; detail charts, configuration, snapshots, guest tasks and optional QEMU guest-agent data. Start, Shutdown, Reboot, Stop and Reset require confirmation and show task progress.
@@ -34,7 +34,7 @@ These emulator captures show a deliberately unreachable **sample** node. Live va
 - A reachable Proxmox VE HTTPS endpoint, usually port 8006, or a Linux computer with SSH enabled. The Linux account needs permission to read system metrics and access Docker to list containers.
 - To build: Android SDK platform **37.1**, JDK 17 or newer and the included Gradle wrapper.
 
-Download the updated debug APK from the [v0.2.0-beta.3 release](https://github.com/rudraprajapati0210/ProxDash/releases/tag/v0.2.0-beta.3), or build and install the current source locally. The older v0.1.0 APK does not include Linux setup.
+Download the updated debug APK from the [v0.2.0-beta.4 release](https://github.com/rudraprajapati0210/ProxDash/releases/tag/v0.2.0-beta.4), or build and install the current source locally. The older v0.1.0 APK does not include Linux setup.
 
 ```powershell
 ./gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug

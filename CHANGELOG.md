@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-beta.4
+
+- Added Landscape, Reverse landscape, Portrait, and Auto-rotate choices to Linux Settings. They use the existing persistent app-wide orientation setting.
+
 ## 0.2.0-beta.3
 
 - Condensed the Linux dock to four icon-only destinations: Overview, Storage, Processes, and Apps. Temperature history and network rates now sit in Overview; Docker and the diagnostic console are selected at the top of Processes.

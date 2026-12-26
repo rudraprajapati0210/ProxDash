@@ -153,6 +153,7 @@ fun ProxDashApp(repository: SettingsRepository, connectionStore: ConnectionStore
             CompositionLocalProvider(LocalMotionPolicy provides motion) {
                 LinuxHome(savedConfig, connectionStore, settings, effectsRuntime.visible,
                     onEdit = { editingConnection = true },
+                    onOrientation = { choice -> appScope.launch { repository.setOrientation(choice) } },
                     onTheme = { choice -> appScope.launch { repository.setTheme(choice) } },
                     onPalette = { choice -> appScope.launch { repository.setPalette(choice) } })
             }

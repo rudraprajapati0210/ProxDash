@@ -73,6 +73,7 @@ import com.proxdash.data.LinuxSample
 import com.proxdash.data.LinuxSsh
 import com.proxdash.data.ServerConfig
 import com.proxdash.data.ThemeChoice
+import com.proxdash.data.OrientationChoice
 import com.proxdash.data.PaletteChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -87,7 +88,8 @@ private enum class ProcessView { PROCESSES, DOCKER, TERMINAL }
 
 @Composable
 fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSettings,
-    visible: Boolean, onEdit: () -> Unit, onTheme: (ThemeChoice) -> Unit,
+    visible: Boolean, onEdit: () -> Unit, onOrientation: (OrientationChoice) -> Unit,
+    onTheme: (ThemeChoice) -> Unit,
     onPalette: (PaletteChoice) -> Unit) {
     val ssh = remember { LinuxSsh() }
     val scope = rememberCoroutineScope()
@@ -267,6 +269,20 @@ fun LinuxHome(config: ServerConfig, store: ConnectionStore, settings: AppSetting
         if (showSettings) AlertDialog(onDismissRequest = { showSettings = false },
             title = { Text("Linux settings") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Orientation")
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    OrientationChoice.entries.forEach { choice ->
+                        val label = when (choice) {
+                            OrientationChoice.LANDSCAPE -> "Landscape"
+                            OrientationChoice.REVERSE_LANDSCAPE -> "Reverse"
+                            OrientationChoice.PORTRAIT -> "Portrait"
+                            OrientationChoice.AUTO_ROTATE -> "Auto-rotate"
+                        }
+                        FilterChip(selected = settings.orientation == choice,
+                            onClick = { onOrientation(choice) }, label = { Text(label) },
+                            modifier = Modifier.padding(end = 8.dp))
+                    }
+                }
                 Text("Appearance")
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     ThemeChoice.entries.forEach { choice -> FilterChip(selected = settings.theme == choice,
